@@ -1,0 +1,40 @@
+--- a/app/driver.tsx
++++ b/app/driver.tsx
+@@ -1,6 +1,8 @@
+ import { useCallback, useEffect, useState } from 'react';
++import { router } from 'expo-router';
+ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+ import { colors } from '@/constants/theme';
++import { supabase } from '@/lib/supabase';
+ import { callFunction, getFunction, submitRoleApplication } from '@/lib/api';
+ import { validateDriverApplication } from '@/lib/validation';
+ 
+@@ -14,7 +16,7 @@ export default function Driver(){
+  const load=useCallback(async()=>{setLoading(true);try{const [o,a]=await Promise.all([getFunction<{offers:Offer[];availability_status?:string}>('driver-delivery-workflow','?view=offers'),getFunction<{deliveries:Delivery[]}>('driver-delivery-workflow','?view=active')]);setOffers(o.offers??[]);setActive(a.deliveries??[]);setOnline(o.availability_status==='Online');}catch(e){setOffers([]);setActive([]);if(e instanceof Error)Alert.alert('Driver portal',e.message);}finally{setLoading(false);}},[]);
+  useEffect(()=>{load();},[load]);
+  const post=async(body:any)=>{setBusy(true);try{const data=await callFunction('driver-delivery-workflow',{method:'POST',body});if(body.action==='availability')setOnline(body.status==='Online');await load();return data;}catch(e){Alert.alert('Driver action',e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}};
+- const apply=async()=>{const validationError=validateDriverApplication({full_name:name,phone,vehicle_type:vehicle,city});if(validationError){Alert.alert('Check your application',validationError);return;}try{setBusy(true);await submitRoleApplication('driver',{full_name:name.trim(),phone:phone.trim(),vehicle_type:vehicle.trim(),city:city.trim()});Alert.alert('Application submitted','Your driver application is now awaiting review.');}catch(e){Alert.alert('Application',e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}};
++ const apply=async()=>{const {data:{session},error:sessionError}=await supabase.auth.getSession();if(sessionError){Alert.alert('Sign-in check failed','Please try again.');return;}if(!session||session.user.is_anonymous){Alert.alert('Registered account required','Sign in or create a customer account before submitting a driver application.',[{text:'Cancel',style:'cancel'},{text:'Sign in',onPress:()=>router.push('/welcome')}]);return;}const validationError=validateDriverApplication({full_name:name,phone,vehicle_type:vehicle,city});if(validationError){Alert.alert('Check your application',validationError);return;}try{setBusy(true);await submitRoleApplication('driver',{full_name:name.trim(),phone:phone.trim(),vehicle_type:vehicle.trim(),city:city.trim()});Alert.alert('Application submitted','Your driver application is now awaiting review.');}catch(e){Alert.alert('Application',e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}};
+  const statusAction=(id:string,status:string)=>post({action:'status',order_id:id,status});
+  return <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingTop:55,gap:15}}>
+   <Text style={{color:colors.gold,fontSize:25,fontWeight:'900'}}>Driver portal</Text><Text style={{color:colors.muted}}>Apply, manage availability, and handle assigned deliveries.</Text>
+--- a/app/merchant.tsx
++++ b/app/merchant.tsx
+@@ -1,6 +1,8 @@
+ import { useCallback, useEffect, useState } from 'react';
++import { router } from 'expo-router';
+ import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+ import { colors } from '@/constants/theme';
++import { supabase } from '@/lib/supabase';
+ import { callFunction, getFunction, submitRoleApplication } from '@/lib/api';
+ import { parseCatalogPrice, validateMerchantApplication } from '@/lib/validation';
+ const card={backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1,borderRadius:15,padding:16,gap:10} as const;
+@@ -14,7 +16,7 @@ export default function Merchant(){
+  const load=useCallback(async()=>{setLoading(true);try{const [o,i]=await Promise.all([getFunction<{orders:Order[]}>('merchant-order-workflow','?view=incoming'),callFunction<{items:Item[]}>('manage-merchant-catalog')]);setOrders(o.orders??[]);setItems(i.items??[]);}catch(e){setOrders([]);setItems([]);if(e instanceof Error)Alert.alert('Merchant portal',e.message);}finally{setLoading(false);}},[]);
+  useEffect(()=>{load();},[load]);
+  const act=async(body:any)=>{setBusy(true);try{await callFunction('merchant-order-workflow',{method:'POST',body});await load();}catch(e){Alert.alert('Order update',e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}};
+- const apply=async()=>{const validationError=validateMerchantApplication({business_name:business,contact_name:contact,phone,business_category:category,city,business_address:address});if(validationError){Alert.alert('Check your application',validationError);return;}setBusy(true);try{await submitRoleApplication('merchant',{business_name:business.trim(),contact_name:contact.trim(),phone:phone.trim(),business_category:category.trim(),city:city.trim(),business_address:address.trim()});Alert.alert('Application submitted','Your merchant application is awaiting review.');}catch(e){Alert.alert('Application',e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}};
++ const apply=async()=>{const {data:{session},error:sessionError}=await supabase.auth.getSession();if(sessionError){Alert.alert('Sign-in check failed','Please try again.');return;}if(!session||session.user.is_anonymous){Alert.alert('Registered account required','Sign in or create a customer account before submitting a merchant application.',[{text:'Cancel',style:'cancel'},{text:'Sign in',onPress:()=>router.push('/welcome')}]);return;}const validationError=validateMerchantApplication({business_name:business,contact_name:contact,phone,business_category:category,city,business_address:address});if(validationError){Alert.alert('Check your application',validationError);return;}setBusy(true);try{await submitRoleApplication('merchant',{business_name:business.trim(),contact_name:contact.trim(),phone:phone.trim(),business_category:category.trim(),city:city.trim(),business_address:address.trim()});Alert.alert('Application submitted','Your merchant application is awaiting review.');}catch(e){Alert.alert('Application',e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}};
+  const addItem=async()=>{const parsedPrice=parseCatalogPrice(price);if(!itemName.trim()){Alert.alert('Product details','Enter a product name.');return;}if(parsedPrice===null){Alert.alert('Product price','Enter a price greater than $0 with no more than two decimal places.');return;}setBusy(true);try{await callFunction('manage-merchant-catalog',{method:'POST',body:{item_name:itemName.trim(),price:parsedPrice.toFixed(2)}});setItemName('');setPrice('');await load();}catch(e){Alert.alert('Catalog',e instanceof Error?e.message:'Please try again.');}finally{setBusy(false);}};
+  return <ScrollView style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{padding:20,paddingTop:55,gap:15}}>
+   <Text style={{color:colors.gold,fontSize:25,fontWeight:'900'}}>Merchant portal</Text><Text style={{color:colors.muted}}>Apply, manage your catalog, and process incoming orders.</Text>
