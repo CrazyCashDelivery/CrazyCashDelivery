@@ -6,6 +6,7 @@ on:
     branches: [mobile-app-work]
     paths:
       - 'app/**'
+      - 'patches/**'
       - 'components/**'
       - 'constants/**'
       - 'lib/**'
@@ -67,6 +68,11 @@ jobs:
         run: |
           echo "Mobile source package.json is missing. Upload Crazy_Cash_Delivery_GitHub_Ready.zip to this branch root."
           exit 1
+
+      - name: Apply reviewed source patches
+        run: |
+          git apply --check patches/guest-store-browse.patch
+          git apply patches/guest-store-browse.patch
 
       - name: Install dependencies and generate lockfile
         run: npm install --no-audit --no-fund --fetch-retries=2 --fetch-timeout=60000
