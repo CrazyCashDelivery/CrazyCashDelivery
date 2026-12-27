@@ -81,6 +81,9 @@ jobs:
           git apply --check patches/registered-application-gate.patch
           git apply patches/registered-application-gate.patch
 
+      - name: Link extracted app to the user's Expo project
+        run: node scripts/link-expo-project.js
+
       - name: Install dependencies and generate lockfile
         run: npm install --no-audit --no-fund --fetch-retries=2 --fetch-timeout=60000
 
